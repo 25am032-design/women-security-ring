@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rescue Ring Prototype Simulator</title>
+<meta name="claude:search" content="Interactive Rescue Ring prototype, an independent SOS smart ring. Trigger an alert by holding the button, triple-tap, shaking your phone four times, or a zig-zag swipe for silent SOS. Real phone motion sensors detect falls, real GPS shows your location, and Live mode gives one-tap 112 call and SMS-with-location buttons. Also has a flexible bend demo, cancel window, silent mode, charging and spoken alerts.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#1a1022;--panel:#26172f;--line:#3d2a4a;--text:#f6eef4;--mute:#b3a1bd;--rose:#ff5c8a;--sos:#e5312f;--lilac:#b8a6ff;--ok:#6fe3a5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#fbf3f8;--panel:#ffffff;--line:#e6d3e0;--text:#2a1631;--mute:#6f5a78;--rose:#d63a6c;--sos:#d62824;--lilac:#6a55d6;--ok:#1d8a55;color-scheme:light}}
+:root[data-theme="light"]{--bg:#fbf3f8;--panel:#ffffff;--line:#e6d3e0;--text:#2a1631;--mute:#6f5a78;--rose:#d63a6c;--sos:#d62824;--lilac:#6a55d6;--ok:#1d8a55;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Sora,system-ui,sans-serif;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:clamp(1.8rem,5vw,2.8rem);font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 24px;max-width:60ch}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card h2{font-size:1rem;margin:0 0 12px;font-weight:600}
+.stage{display:flex;flex-direction:column;align-items:center;gap:12px}
+#ringwrap{width:260px;height:260px;position:relative;touch-action:none;user-select:none}
+#ringwrap.buzz{animation:buzz .12s linear 6}
+@keyframes buzz{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){#ringwrap.buzz{animation:none;outline:3px solid var(--rose)}}
+#sosbtn{cursor:pointer}
+#sosbtn:focus-visible{outline:3px solid var(--lilac);outline-offset:4px}
+.status{font-weight:600;font-size:1.1rem;text-align:center;min-height:1.6em}
+.hint{color:var(--mute);font-size:.85rem;text-align:center;min-height:2.6em}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button.ctl{font:inherit;font-size:.9rem;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+button.ctl:hover{border-color:var(--rose)}
+button.ctl:focus-visible{outline:3px solid var(--lilac)}
+button.ctl[disabled]{opacity:.4;cursor:not-allowed}
+button.warn{background:var(--rose);border-color:var(--rose);color:#fff}
+.meters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.m{border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:.8rem;color:var(--mute)}
+.m b{display:block;color:var(--text);font-size:.95rem}
+.m.on b{color:var(--ok)}
+#map{width:100%;height:170px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+ol#log{list-style:none;margin:12px 0 0;padding:0;max-height:210px;overflow:auto;font-size:.85rem}
+#log li{padding:5px 0;border-bottom:1px dashed var(--line);display:flex;gap:10px}
+#log time{color:var(--mute);flex:none;width:46px}
+#log li.hot{color:var(--rose)}
+.contacts{font-size:.85rem;color:var(--mute);margin-top:8px}
+.contacts span{display:inline-block;margin-right:10px}
+.contacts span.sent{color:var(--ok)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.badge{font-size:.75rem;border:1px solid var(--ok);color:var(--ok);border-radius:99px;padding:2px 10px}
+.aud{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px;margin-left:6px}.bars i{width:3px;background:var(--lilac);height:3px;display:block}
+.bars.on i{animation:eq .5s ease-in-out infinite alternate}.bars.on i:nth-child(2){animation-delay:.12s}.bars.on i:nth-child(3){animation-delay:.24s}.bars.on i:nth-child(4){animation-delay:.36s}
+@keyframes eq{to{height:14px}}
+@media(prefers-reduced-motion:reduce){.bars.on i{animation:none;height:9px}}
+.bend{width:100%;max-width:300px;font-size:.8rem;color:var(--mute)}.bend input{width:100%}
+#rsvg{transition:transform .1s}
+.link{font-size:.8rem;color:var(--mute);margin-bottom:8px;word-break:break-all}
+[hidden]{display:none!important}a.ctl{text-decoration:none;display:inline-block}
+.gl{margin:0 0 10px;padding-left:18px;font-size:.85rem;color:var(--mute)}
+#act{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.fields input{font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:150px}
+</style>
+</head>
+<body>
+<main>
+<h1>Rescue Ring</h1>
+<p class="sub">Prototype simulator. This runs the same state machine the firmware will use: hold, confirm, cancel window, GPS, alerts, call and tracking.</p>
+<div class="grid">
+<section class="card stage" aria-label="Ring">
+<div id="ringwrap">
+<svg id="rsvg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="Smart ring with SOS button">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4a58"/><stop offset="1" stop-color="#101016"/></linearGradient></defs>
+<ellipse cx="130" cy="150" rx="100" ry="82" fill="none" stroke="url(#g)" stroke-width="34"/>
+<ellipse id="led" cx="130" cy="150" rx="84" ry="66" fill="none" stroke="#b8a6ff" stroke-width="3" stroke-dasharray="40 260" stroke-linecap="round" opacity=".9"/>
+<circle cx="130" cy="64" r="30" fill="none" stroke="var(--line)" stroke-width="5"/>
+<circle id="prog" cx="130" cy="64" r="30" fill="none" stroke="var(--rose)" stroke-width="5" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" transform="rotate(-90 130 64)"/>
+<g id="sosbtn" tabindex="0" role="button" aria-label="SOS button. Press and hold for 3 seconds"><circle cx="130" cy="64" r="22" fill="var(--sos)"/><text x="130" y="69" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="Sora,sans-serif">SOS</text></g>
+</svg>
+</div>
+<label class="bend">Bend the ring (soft TPU body)<input type="range" id="bendr" min="0" max="100" value="0"></label><div class="hint" id="flex" style="min-height:0">Flexing: OK</div>
+<div class="status" id="status" aria-live="polite">Ready</div>
+<div class="hint" id="hint">Press and hold SOS for 3 seconds. Keyboard: hold Space on the button.</div>
+<div class="row">
+<button class="ctl" id="cancel" disabled>Cancel alert</button>
+<button class="ctl" id="fall">Simulate fall</button>
+<button class="ctl" id="reset">Reset</button><button class="ctl" id="tap">Tap ring ×3 (<span id="tapn">0</span>/3)</button><button class="ctl" id="silent">Silent mode: off</button><button class="ctl" id="chg">Charge: off</button>
+</div>
+</section>
+<section class="card" aria-label="Device state">
+<h2>Device state</h2>
+<div class="badges"><span class="badge">No phone needed</span><span class="badge">No Bluetooth</span><span class="badge">Own LTE + GPS</span></div>
+<div class="meters">
+<div class="m" id="mGps">GPS<b>Sleeping</b></div>
+<div class="m" id="mNet">LTE modem<b>Standby</b></div>
+<div class="m"><span>Battery</span><b id="bat">100%</b></div>
+</div>
+<div class="aud"><div class="m" id="mic">Microphone<span class="bars" id="bars"><i></i><i></i><i></i><i></i></span><b>Off</b></div><div class="m" id="spk">Speaker<b>Off</b></div></div>
+<div class="link" id="share">Live link: not active</div>
+<svg id="map" viewBox="0 0 300 170" role="img" aria-label="Live location map"></svg>
+<div class="contacts" id="contacts"><span>Contact 1</span><span>Contact 2</span><span>Contact 3</span><span id="c112">112 call</span></div>
+<ol id="log" aria-label="Event log"></ol>
+</section>
+</div>
+<section class="card" style="margin-top:16px" aria-label="Gestures and live mode">
+<h2>Gestures and live mode</h2>
+<ul class="gl"><li>Hold SOS for 3 seconds</li><li>Triple tap the ring body or the SOS button</li><li>Shake your phone hard 4 times (turn on motion sensors)</li><li>Zig-zag swipe across the ring for a silent SOS</li><li>Drop and impact on a phone: real fall detection starts the check</li></ul>
+<div class="row" style="justify-content:flex-start"><button class="ctl" id="motionbtn">Enable motion sensors</button><button class="ctl" id="gpsbtn">Use my real GPS</button><button class="ctl" id="livebtn">Live mode: off</button></div>
+<div class="link" id="gest" style="margin-top:10px">Last gesture: none</div>
+<div class="link" id="coords">Real GPS: not enabled. A simulated location is used.</div>
+<div class="fields"><input id="ph1" type="tel" placeholder="Contact 1 number" aria-label="Contact 1 number"><input id="ph2" type="tel" placeholder="Contact 2 number" aria-label="Contact 2 number"><input id="ph3" type="tel" placeholder="Contact 3 number" aria-label="Contact 3 number"><input id="callnum" type="tel" value="112" aria-label="Number to call"></div>
+<div id="act" hidden><a class="ctl warn" id="callA" href="tel:112">Call now</a><a class="ctl" id="smsA" href="sms:">SMS my location to contacts</a><span class="hint" id="actnote">Demo mode: nothing is dialled or sent. Turn on Live mode for real buttons.</span></div>
+<p class="hint" style="text-align:left">Browsers cannot dial or text on their own, so in Live mode you tap one button to confirm. The number to call is editable: test with a normal number, not 112. The finished ring hardware dials automatically.</p>
+</section>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var st="IDLE",holdT=null,holdStart=0,raf=null,timers=[],t0=Date.now(),pos={x:150,y:85},trail=[],bat=100;
+function log(msg,hot){var li=document.createElement("li");if(hot)li.className="hot";var s=Math.round((Date.now()-t0)/1000);li.innerHTML="<time>"+s+"s</time><span></span>";li.lastChild.textContent=msg;$("log").prepend(li)}
+function set(s,status,hint){st=s;$("status").textContent=status;$("hint").textContent=hint||"";$("cancel").disabled=!(s==="CANCEL_WINDOW"||s==="FALL_CHECK")}
+function later(fn,ms){var id=setTimeout(fn,ms);timers.push(id);return id}
+function clearAll(){timers.forEach(clearTimeout);timers=[]}
+function buzz(){beep(880,.15);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}var w=$("ringwrap");w.classList.remove("buzz");void w.offsetWidth;w.classList.add("buzz")}
+function mark(id,txt,on){var e=$(id);e.querySelector("b").textContent=txt;e.classList.toggle("on",!!on)}
+function drawMap(){
+ var m=$("map"),h='<defs><pattern id="gr" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="var(--line)" stroke-width=".6"/></pattern></defs><rect width="300" height="170" fill="url(#gr)"/>';
+ if(trail.length>1){h+='<polyline fill="none" stroke="var(--lilac)" stroke-width="2" stroke-dasharray="3 3" points="'+trail.map(function(p){return p.x+","+p.y}).join(" ")+'"/>'}
+ trail.forEach(function(p){h+='<circle cx="'+p.x+'" cy="'+p.y+'" r="2.5" fill="var(--lilac)"/>'});
+ if(trail.length){var p=trail[trail.length-1];h+='<circle cx="'+p.x+'" cy="'+p.y+'" r="9" fill="var(--rose)" opacity=".3"/><circle cx="'+p.x+'" cy="'+p.y+'" r="5" fill="var(--rose)"/>'}
+ m.innerHTML=h}
+function setBat(d){bat=Math.max(5,bat-d);$("bat").textContent=Math.round(bat)+"%";if(bat<20&&!lowWarned){lowWarned=true;log("Low battery: double buzz, charge soon",true)}}
+function prog(v){$("prog").setAttribute("stroke-dashoffset",188.5*(1-v))}
+function startHold(){
+ if(st!=="IDLE")return;
+ st="HOLD";holdStart=Date.now();$("status").textContent="Hold…";$("hint").textContent="Keep holding for 3 seconds";
+ (function tick(){var v=Math.min(1,(Date.now()-holdStart)/3000);prog(v);if(v>=1){confirmed();return}raf=requestAnimationFrame(tick)})()}
+function endHold(){
+ if(st!=="HOLD")return;
+ cancelAnimationFrame(raf);prog(0);set("IDLE","Ready","Released too early. SOS needs a full 3 second press. No alert sent.");log("Short press ignored")}
+function confirmed(){
+ prog(1);buzz();log("Button held 3s. Haptic buzz",true);
+ set("CANCEL_WINDOW","Alert starting in 5…","Pressed by mistake? Tap Cancel alert.");
+ var n=5;
+ (function c(){if(st!=="CANCEL_WINDOW")return;$("status").textContent="Alert starting in "+n+"…";if(n===0){gps();return}n--;later(c,1000)})()}
+function gps(){
+ set("GPS","Finding location…","GPS wakes from sleep and uses a hot fix.");
+ mark("mGps","Acquiring",false);mark("mNet","Registering",false);log("Wake GNSS and LTE modem");setBat(1);
+ later(function(){
+  mark("mGps","Fix ±8 m",true);mark("mNet","Online",true);
+  trail=[{x:pos.x,y:pos.y}];drawMap();log("GPS fix acquired"+(real?": "+real.lat.toFixed(5)+", "+real.lng.toFixed(5)+" ±"+Math.round(real.acc)+" m":" (simulated)"));
+  set("ALERT","Sending alerts…","");
+  var cs=document.querySelectorAll("#contacts span");
+  [0,1,2].forEach(function(i){later(function(){cs[i].className="sent";cs[i].textContent="Contact "+(i+1)+" notified";log("SMS with live link sent to contact "+(i+1),false);setBat(.3)},500*(i+1))});
+  later(function(){
+   $("c112").className="sent";$("c112").textContent="112 connected";
+   set("LIVE","Call to 112 connected","Mic open. Location updates every few seconds. Press Reset to end the demo.");
+   log("Dialled 112 with location. "+(silent?"Mic open, speaker muted":"Mic and speaker open"),true);setBat(1);audioOn(true);shareLink();beep(660,.3);speak();showAct();
+   later(track,2500)},2200)
+ },3000)}
+function track(){
+ if(st!=="LIVE")return;
+ pos.x=Math.min(285,Math.max(15,pos.x+(Math.random()*24-8)));pos.y=Math.min(155,Math.max(15,pos.y+(Math.random()*20-10)));
+ trail.push({x:pos.x,y:pos.y});drawMap();log("Location breadcrumb sent");setBat(.4);later(track,2500)}
+function fall(){
+ if(st!=="IDLE")return;
+ buzz();log("Impact detected, then no motion",true);
+ set("FALL_CHECK","Are you OK?","The ring is vibrating. Tap Cancel alert within 8 seconds to say you are fine.");
+ var n=8;
+ (function c(){if(st!=="FALL_CHECK")return;if(n===0){log("No response to fall prompt");gps();return}n--;later(c,1000)})()}
+function cancel(){
+ if(st!=="CANCEL_WINDOW"&&st!=="FALL_CHECK")return;
+ clearAll();prog(0);log("Alert cancelled by wearer. Nothing sent");set("IDLE","Cancelled","No alert was sent. The ring is back to sleep.")}
+function reset(){
+ clearAll();cancelAnimationFrame(raf);prog(0);st="IDLE";trail=[];drawMap();
+ mark("mGps","Sleeping",false);mark("mNet","Standby",false);
+ var cs=document.querySelectorAll("#contacts span");cs.forEach(function(s,i){s.className="";s.textContent=i<3?"Contact "+(i+1):"112 call"});
+ set("IDLE","Ready","Press and hold SOS for 3 seconds. Keyboard: hold Space on the button.");audioOn(false);$("share").textContent="Live link: not active";$("act").hidden=true;log("Reset to idle")}
+var ac=null,silent=false,charging=false,lowWarned=false,taps=[];
+function beep(f,d){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function audioOn(on){$("mic").classList.toggle("on",on);$("spk").classList.toggle("on",on&&!silent);$("mic").querySelector("b").textContent=on?"Open to 112":"Off";$("spk").querySelector("b").textContent=on?(silent?"Muted (silent)":"Open"):"Off";$("bars").className="bars"+(on?" on":"")}
+function shareLink(){$("share").textContent="Live link sent: rescue-ring.example/track/"+Math.random().toString(36).slice(2,8)}
+function tripleTap(){var n=Date.now();taps=taps.filter(function(t){return n-t<1500});taps.push(n);$("tapn").textContent=taps.length;if(taps.length>=3){taps=[];$("tapn").textContent=0;if(st==="IDLE"){gesture("Triple tap");confirmed()}}}
+$("tap").onclick=tripleTap;
+$("silent").onclick=function(){silent=!silent;this.textContent="Silent mode: "+(silent?"on":"off");log(silent?"Silent mode on: speaker muted, mic opens on SOS":"Silent mode off");if(st==="LIVE")audioOn(true)};
+$("chg").onclick=function(){charging=!charging;this.textContent="Charge: "+(charging?"on":"off");log(charging?"Charger connected":"Charger removed")};
+setInterval(function(){if(charging&&bat<100){bat=Math.min(100,bat+2);$("bat").textContent=Math.round(bat)+"%";if(bat>30)lowWarned=false}},1000);
+$("bendr").oninput=function(){var v=+this.value;$("rsvg").style.transform="perspective(500px) rotateY("+(v*.5)+"deg) rotateX("+(v*.35)+"deg) scale("+(1-v/400)+")";$("flex").textContent=v<80?"Flexing: OK":"Max bend: springs back, no damage"};
+$("bendr").onchange=function(){this.value=0;this.oninput()};
+var real=null,shakes=[],lastFree=0,live=false,zz=null;
+function gesture(n){$("gest").textContent="Last gesture: "+n;log("Gesture: "+n,true)}
+function speak(){if(silent||!window.speechSynthesis)return;try{speechSynthesis.speak(new SpeechSynthesisUtterance("Emergency alert active. Your location is being shared."))}catch(e){}}
+function msg(){return "EMERGENCY: I need help. My location: "+(real?"https://maps.google.com/?q="+real.lat.toFixed(5)+","+real.lng.toFixed(5):"GPS not available")}
+function showAct(){var nums=[1,2,3].map(function(i){return $("ph"+i).value.trim()}).filter(Boolean);$("act").hidden=false;$("callA").hidden=!live;$("smsA").hidden=!live;$("actnote").hidden=live;$("callA").href="tel:"+($("callnum").value.trim()||"112");$("callA").textContent="Call "+($("callnum").value.trim()||"112")+" now";$("smsA").href="sms:"+nums.join(",")+"?&body="+encodeURIComponent(msg())}
+function onMotion(e){var a=e.accelerationIncludingGravity;if(!a)return;var m=Math.sqrt((a.x||0)*(a.x||0)+(a.y||0)*(a.y||0)+(a.z||0)*(a.z||0)),n=Date.now();
+if(m>28){shakes=shakes.filter(function(t){return n-t<2000});if(!shakes.length||n-shakes[shakes.length-1]>150)shakes.push(n);if(shakes.length>=4){shakes=[];if(st==="IDLE"){gesture("Shake x4");confirmed()}}}
+if(m<2.5){if(!lastFree)lastFree=n}else{if(lastFree&&m>25&&n-lastFree>120&&n-lastFree<1500){lastFree=0;if(st==="IDLE"){gesture("Free-fall and impact");fall()}}if(m>8)lastFree=0}}
+$("motionbtn").onclick=function(){var go=function(){window.addEventListener("devicemotion",onMotion);$("motionbtn").textContent="Motion sensors on";log("Motion sensors on: shake and fall detection active")};try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){DeviceMotionEvent.requestPermission().then(function(r){if(r==="granted")go();else $("gest").textContent="Motion permission denied"}).catch(function(){$("gest").textContent="Motion not available"})}else if(window.DeviceMotionEvent)go();else $("gest").textContent="No motion sensor on this device"}catch(e){$("gest").textContent="Motion not available"}};
+$("gpsbtn").onclick=function(){if(!navigator.geolocation){$("coords").textContent="Real GPS not supported here. Using simulated location.";return}navigator.geolocation.watchPosition(function(p){real={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};$("coords").textContent="Real GPS: "+real.lat.toFixed(5)+", "+real.lng.toFixed(5)+" ±"+Math.round(real.acc)+" m"},function(e){$("coords").textContent="Real GPS blocked ("+e.message+"). Using simulated location."},{enableHighAccuracy:true})};
+$("livebtn").onclick=function(){live=!live;this.textContent="Live mode: "+(live?"on":"off");log(live?"Live mode on: real call and SMS buttons appear at alert":"Demo mode: nothing is dialled or sent")};
+try{[1,2,3].forEach(function(i){var v=localStorage.getItem("rr_ph"+i);if(v)$("ph"+i).value=v})}catch(e){}
+[1,2,3].forEach(function(i){$("ph"+i).oninput=function(){try{localStorage.setItem("rr_ph"+i,this.value)}catch(e){}}});
+var rw=$("ringwrap");
+rw.addEventListener("click",function(e){if(!e.target.closest("#sosbtn"))tripleTap()});
+rw.addEventListener("pointerdown",function(e){if(e.target.closest("#sosbtn"))return;zz={dir:0,rev:0,t:Date.now(),last:e.clientX}});
+rw.addEventListener("pointermove",function(e){if(!zz)return;var dx=e.clientX-zz.last;if(Math.abs(dx)<25)return;var d=dx>0?1:-1;if(zz.dir&&d!==zz.dir)zz.rev++;zz.dir=d;zz.last=e.clientX;if(zz.rev>=3&&Date.now()-zz.t<2500){zz=null;if(st==="IDLE"){silent=true;$("silent").textContent="Silent mode: on";gesture("Zig-zag swipe (silent SOS)");confirmed()}}});
+["pointerup","pointercancel","pointerleave"].forEach(function(ev){rw.addEventListener(ev,function(){zz=null})});
+var b=$("sosbtn");
+b.addEventListener("pointerdown",function(e){e.preventDefault();startHold()});
+["pointerup","pointerleave","pointercancel"].forEach(function(ev){b.addEventListener(ev,endHold)});
+b.addEventListener("keydown",function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)startHold()}});
+b.addEventListener("keyup",function(e){if(e.key===" "||e.key==="Enter")endHold()});
+$("cancel").onclick=cancel;$("fall").onclick=fall;$("reset").onclick=reset;
+var led=$("led"),a=0;setInterval(function(){a=(a+6)%300;led.setAttribute("stroke-dashoffset",-a)},60);
+drawMap();log("Ring powered on. Modem asleep to save battery");
+})();
+</script>
+</body>
+</html>

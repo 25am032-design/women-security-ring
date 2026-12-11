@@ -1,0 +1,6 @@
+{
+  "name": "Rescue Net Ring",
+  "description": "Next-generation autonomous women's safety wearable simulator with 3-second hold SOS, tel:8825410442 dialer handoff, real GPS/motion telemetry, and interactive 3D ring hardware visualization.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
